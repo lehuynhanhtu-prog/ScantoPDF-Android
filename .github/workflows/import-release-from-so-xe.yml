@@ -1,0 +1,43 @@
+name: Import ScantoPDF v1.1.0 from so-xe-to-chuc
+
+# Chuyển bản phát hành ScantoPDF v1.1.0 (đã ký) từ repo so-xe-to-chuc sang repo này.
+# Chỉ tải lại đúng 2 tệp công khai, kiểm tra kích thước, rồi tạo release tại đây.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import-release-from-so-xe.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download signed assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          src=https://github.com/lehuynhanhtu-prog/so-xe-to-chuc/releases/download/scantopdf-v1.1.0
+          mkdir release
+          curl -fL --retry 3 -o release/ScantoPDF-Android.apk "$src/ScantoPDF-Android.apk"
+          curl -fL --retry 3 -o release/ScantoPDF-Windows-Portable.exe "$src/ScantoPDF-Windows-Portable.exe"
+          test "$(stat -c%s release/ScantoPDF-Android.apk)" = 153347735
+          test "$(stat -c%s release/ScantoPDF-Windows-Portable.exe)" = 70183549
+          (cd release && sha256sum * | tee SHA256SUMS.txt)
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG=v1.1.0
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/* --clobber
+          else
+            gh release create "$TAG" release/* --target main --latest \
+              --title "ScantoPDF v1.1.0" \
+              --notes $'## 📥 Tải về\n\n- **Android:** tải `ScantoPDF-Android.apk`, mở tệp và chọn Cài đặt.\n- **Windows:** tải `ScantoPDF-Windows-Portable.exe` và mở trực tiếp, không cần cài.\n\nAndroid dùng APK release đã ký; Windows là một file EXE portable.'
+          fi
